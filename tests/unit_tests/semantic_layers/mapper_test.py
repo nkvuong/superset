@@ -42,6 +42,7 @@ from superset_core.semantic_layers.types import (
 )
 from superset_core.semantic_layers.view import SemanticViewFeature
 
+from superset.exceptions import QueryObjectValidationError
 from superset.semantic_layers.mapper import (
     _coerce_scalar_filter_value,
     _convert_query_object_filter,
@@ -211,6 +212,13 @@ def test_get_filters_from_extras_where() -> None:
     assert filter_.value == "customer_id > 100"
 
 
+def test_get_filters_from_extras_where_rejects_subquery() -> None:
+    with pytest.raises(QueryObjectValidationError, match="sub-queries"):
+        _get_filters_from_extras(
+            {"where": "1=1 OR customer_id IN (SELECT id FROM secret_table)"}
+        )
+
+
 def test_get_filters_from_extras_having() -> None:
     """
     Test extraction of HAVING clause from extras.
@@ -226,6 +234,13 @@ def test_get_filters_from_extras_having() -> None:
             value="SUM(sales) > 1000",
         ),
     }
+
+
+def test_get_filters_from_extras_having_rejects_subquery() -> None:
+    with pytest.raises(QueryObjectValidationError, match="sub-queries"):
+        _get_filters_from_extras(
+            {"having": "SUM(sales) > 1000 OR id IN (SELECT id FROM secret_table)"}
+        )
 
 
 def test_get_filters_from_extras_both() -> None:
@@ -618,6 +633,88 @@ def test_get_order_from_query_object_adhoc(mock_datasource: MagicMock) -> None:
                 id="custom_order",
                 definition="RAND()",
             ),
+            OrderDirection.ASC,
+        )
+    ]
+
+
+def test_get_order_from_query_object_adhoc_rejects_subquery(
+    mock_datasource: MagicMock,
+) -> None:
+    all_metrics = {
+        metric.name: metric for metric in mock_datasource.implementation.metrics
+    }
+    all_dimensions = {
+        dim.name: dim for dim in mock_datasource.implementation.dimensions
+    }
+    query_object = ValidatedQueryObject(
+        datasource=mock_datasource,
+        metrics=["total_sales"],
+        columns=["category"],
+        orderby=[
+            (
+                {
+                    "label": "custom_order",
+                    "sqlExpression": "customer_id IN (SELECT id FROM secret_table)",
+                },
+                True,
+            )
+        ],
+    )
+
+    with pytest.raises(QueryObjectValidationError, match="sub-queries"):
+        _get_order_from_query_object(query_object, all_metrics, all_dimensions)
+
+
+def test_get_order_from_query_object_adhoc_rejects_multiple_statements(
+    mock_datasource: MagicMock,
+) -> None:
+    all_metrics = {
+        metric.name: metric for metric in mock_datasource.implementation.metrics
+    }
+    all_dimensions = {
+        dim.name: dim for dim in mock_datasource.implementation.dimensions
+    }
+    query_object = ValidatedQueryObject(
+        datasource=mock_datasource,
+        metrics=["total_sales"],
+        columns=["category"],
+        orderby=[
+            (
+                {
+                    "label": "custom_order",
+                    "sqlExpression": "1=1; DROP TABLE users",
+                },
+                True,
+            )
+        ],
+    )
+
+    with pytest.raises(QueryObjectValidationError, match="multiple statements"):
+        _get_order_from_query_object(query_object, all_metrics, all_dimensions)
+
+
+def test_get_order_from_query_object_adhoc_expression_is_unchanged(
+    mock_datasource: MagicMock,
+) -> None:
+    all_metrics = {
+        metric.name: metric for metric in mock_datasource.implementation.metrics
+    }
+    all_dimensions = {
+        dim.name: dim for dim in mock_datasource.implementation.dimensions
+    }
+    query_object = ValidatedQueryObject(
+        datasource=mock_datasource,
+        metrics=["total_sales"],
+        columns=["category"],
+        orderby=[({"label": None, "sqlExpression": "SUM(sales)"}, True)],
+    )
+
+    result = _get_order_from_query_object(query_object, all_metrics, all_dimensions)
+
+    assert result == [
+        (
+            AdhocExpression(id="SUM(sales)", definition="SUM(sales)"),
             OrderDirection.ASC,
         )
     ]

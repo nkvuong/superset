@@ -24,6 +24,7 @@ single dataframe.
 
 """
 
+import re
 from datetime import date, datetime, time, timedelta, tzinfo
 from time import time as current_time
 from typing import Any, cast, Sequence, TypeGuard
@@ -32,6 +33,7 @@ from zoneinfo import ZoneInfo
 import isodate
 import numpy as np
 import pyarrow as pa
+from flask_babel import lazy_gettext as _
 from superset_core.semantic_layers.types import (
     AdhocExpression,
     Dimension,
@@ -58,8 +60,14 @@ from superset.common.utils.time_range_utils import (
 )
 from superset.connectors.sqla.models import BaseDatasource
 from superset.constants import NO_TIME_RANGE
+from superset.exceptions import (
+    QueryClauseValidationException,
+    QueryObjectValidationError,
+    SupersetParseError,
+)
 from superset.models.helpers import QueryResult
 from superset.result_set import stringify_extension_columns
+from superset.sql.parse import sanitize_clause, SQLScript, SQLStatement
 from superset.superset_typing import AdhocColumn
 from superset.utils.core import (
     FilterOperator,
@@ -81,6 +89,57 @@ class ValidatedQueryObjectFilterClause(QueryObjectFilterClause):
     # but the alternative would be to redefine the object
     col: str  # type: ignore[misc]
     op: str  # type: ignore[misc]
+
+
+def _validate_semantic_sql_expression(expression: str) -> str:
+    """
+    Validate a free-form SQL expression before handing it to a semantic view.
+
+    Semantic views do not provide a Superset-managed database or dialect, so
+    validation uses the permissive ``base`` dialect. Sub-queries are rejected
+    unconditionally because the RLS predicate injection escape hatch for
+    ``ALLOW_ADHOC_SUBQUERY`` requires a database that this path does not have.
+    """
+    wrapped = f"SELECT {expression}"
+
+    try:
+        script = SQLScript(wrapped, "base")
+    except SupersetParseError as ex:
+        raise QueryObjectValidationError(
+            _("Custom SQL fields cannot be parsed as a single SQL statement.")
+        ) from ex
+
+    if len(script.statements) > 1:
+        raise QueryObjectValidationError(
+            _("Custom SQL fields cannot contain multiple statements.")
+        )
+    if not script.statements or not isinstance(script.statements[0], SQLStatement):
+        raise QueryObjectValidationError(
+            _("Custom SQL fields cannot be parsed as a single SQL statement.")
+        )
+
+    statement = script.statements[0]
+    if statement.is_mutating():
+        raise QueryObjectValidationError(
+            _("Custom SQL fields cannot contain mutating statements.")
+        )
+    if statement.has_subquery():
+        raise QueryObjectValidationError(
+            _("Custom SQL fields cannot contain sub-queries.")
+        )
+
+    try:
+        wrapped = sanitize_clause(wrapped, "base")
+    except QueryClauseValidationException as ex:
+        raise QueryObjectValidationError(ex.message) from ex
+
+    prefix, validated_expression = re.split(
+        r"SELECT\s+",
+        wrapped,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )
+    return validated_expression.strip()
 
 
 class ValidatedQueryObject(QueryObject):
@@ -482,8 +541,8 @@ def _get_filters_from_extras(extras: dict[str, Any]) -> set[Filter]:
     - "time_grain_sqla": Time granularity (e.g., "P1D", "PT1H")
       Handled in _convert_time_grain() and used for dimension grain matching
 
-    Note: The WHERE and HAVING clauses from extras are SQL expressions that
-    are passed through as-is to the semantic layer as adhoc Filter objects.
+    WHERE and HAVING expressions are validated before being handed to the semantic
+    layer as adhoc Filter objects.
     """
     filters: set[Filter] = set()
 
@@ -494,7 +553,7 @@ def _get_filters_from_extras(extras: dict[str, Any]) -> set[Filter]:
                 type=PredicateType.WHERE,
                 column=None,
                 operator=Operator.ADHOC,
-                value=where_clause,
+                value=_validate_semantic_sql_expression(where_clause),
             )
         )
 
@@ -505,7 +564,7 @@ def _get_filters_from_extras(extras: dict[str, Any]) -> set[Filter]:
                 type=PredicateType.HAVING,
                 column=None,
                 operator=Operator.ADHOC,
-                value=having_clause,
+                value=_validate_semantic_sql_expression(having_clause),
             )
         )
 
@@ -898,11 +957,12 @@ def _get_order_from_query_object(
         # adhoc
         if isinstance(element, dict):
             if element["sqlExpression"] is not None:
+                expression = _validate_semantic_sql_expression(element["sqlExpression"])
                 order.append(
                     (
                         AdhocExpression(
-                            id=element["label"] or element["sqlExpression"],
-                            definition=element["sqlExpression"],
+                            id=element["label"] or expression,
+                            definition=expression,
                         ),
                         direction,
                     )
