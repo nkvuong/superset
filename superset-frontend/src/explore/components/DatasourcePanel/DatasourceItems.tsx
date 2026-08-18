@@ -148,7 +148,9 @@ export const DatasourceItems = ({
 
   return (
     <List
-      style={{ width: width - BORDER_WIDTH, height }}
+      // explicit `maxHeight` overrides react-window's `100%` default, which
+      // resolves to 0 inside AutoSizer's zero-sized element
+      style={{ width: width - BORDER_WIDTH, height, maxHeight: height }}
       rowHeight={rowHeight}
       rowCount={flattenedItems.length}
       rowProps={rowProps}

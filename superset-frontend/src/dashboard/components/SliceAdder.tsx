@@ -468,7 +468,9 @@ function SliceAdder({
           <AutoSizer>
             {({ height, width }: { height: number; width: number }) => (
               <List
-                style={{ width, height }}
+                // explicit `maxHeight` overrides react-window's `100%` default,
+                // which resolves to 0 inside AutoSizer's zero-sized element
+                style={{ width, height, maxHeight: height }}
                 rowCount={filteredSlices.length}
                 rowHeight={DEFAULT_CELL_HEIGHT}
                 rowProps={listRowProps}
