@@ -205,6 +205,28 @@ class ClickHouseEngineSpec(ClickHouseBaseEngineSpec):
     # Note: Primary metadata is in ClickHouseConnectEngineSpec which consolidates
     # both drivers. This spec exists for backwards compatibility with existing
     # connections using the clickhouse-sqlalchemy driver.
+    metadata = {
+        "description": (
+            "ClickHouse accessed through the legacy clickhouse-sqlalchemy driver, "
+            "kept for backwards compatibility with existing connections."
+        ),
+        "logo": "clickhouse.png",
+        "homepage_url": "https://clickhouse.com/",
+        "categories": [
+            DatabaseCategory.ANALYTICAL_DATABASES,
+            DatabaseCategory.OPEN_SOURCE,
+        ],
+        "pypi_packages": ["clickhouse-sqlalchemy"],
+        "connection_string": (
+            "clickhouse://{username}:{password}@{host}:{port}/{database}"
+        ),
+        "default_port": 8123,
+        "notes": (
+            "Use the ClickHouse spec (clickhouse-connect driver) for new "
+            "deployments; file upload is not supported by this driver."
+        ),
+        "warnings": ["File upload is not supported."],
+    }
 
     @classmethod
     def get_dbapi_exception_mapping(cls) -> dict[type[Exception], type[Exception]]:
