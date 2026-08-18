@@ -54,12 +54,12 @@ updates:
       # hold comments). Remove this once the proxy code is updated to await
       # the async decompress() API.
       - dependency-name: "simple-zstd"
-      # query-string 7.x+ is ESM-only, and it is not allowlisted in the jest
+      # query-string 8.x+ is ESM-only, and it is not allowlisted in the jest
       # `transformIgnorePatterns`, so any test reaching `import 'query-string'`
-      # fails with "Cannot use import statement outside a module" (see #37450).
-      # Dependabot walked the pin back up to 9.x in #43096/#43161, so pin it
-      # here rather than in package.json (JSON can't hold comments). Remove
-      # this once jest can consume ESM-only packages.
+      # fails with "Cannot use import statement outside a module". #37450 pinned
+      # it to the 6.x line; Dependabot walked the pin back up to 9.x in
+      # #43096/#43161, so pin it here rather than in package.json (JSON can't
+      # hold comments). Remove this once jest can consume ESM-only packages.
       - dependency-name: "query-string"
     directory: "/superset-frontend/"
     schedule:
