@@ -126,3 +126,36 @@ test('renders metrics and columns through the real (unmocked) AutoSizer + react-
   );
   expect(screen.getByText(columns[0].column_name)).toBeInTheDocument();
 });
+
+test('sizes the react-window List so it is not collapsed by its own percentage max-height default', async () => {
+  render(
+    <ExploreContainer>
+      <DatasourcePanel
+        datasource={datasource}
+        controls={{
+          datasource: {
+            validationErrors: null,
+            mapStateToProps: () => ({ value: undefined }),
+            type: DatasourceControl,
+            label: 'Datasource',
+            datasource,
+          },
+        }}
+        actions={{ setControlValue: jest.fn() }}
+        width={300}
+      />
+      <DndMetricSelect savedMetrics={[]} columns={[]} onChange={jest.fn()} />
+    </ExploreContainer>,
+    { useDnd: true, useRedux: true },
+  );
+
+  // AutoSizer renders its own element with `height: 0`, so the `maxHeight:
+  // 100%` react-window applies by default resolves to 0 in a browser and hides
+  // every row. jsdom does not lay percentages out, so assert the inline style
+  // instead of the measured height.
+  const list = await screen.findByRole('list');
+  expect((list as HTMLElement).style.height).toMatch(/^\d+px$/);
+  expect((list as HTMLElement).style.maxHeight).toBe(
+    (list as HTMLElement).style.height,
+  );
+});
