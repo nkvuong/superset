@@ -32,7 +32,11 @@ from superset.databases.utils import (
     get_foreign_keys_metadata,
     get_indexes_metadata,
 )
-from superset.db_engine_specs.base import BaseEngineSpec, BasicParametersMixin
+from superset.db_engine_specs.base import (
+    BaseEngineSpec,
+    BasicParametersMixin,
+    DatabaseCategory,
+)
 from superset.sql.parse import Partition, SQLScript, Table
 from superset.superset_typing import ResultSetColumnType
 
@@ -64,6 +68,34 @@ class OdpsEngineSpec(BasicParametersMixin, OdpsBaseEngineSpec):
     engine = "odps"
     engine_name = "ODPS (MaxCompute)"
     default_driver = "odps"
+
+    metadata = {
+        "description": (
+            "Alibaba Cloud MaxCompute (formerly ODPS) is a fully managed, "
+            "serverless data warehouse for large-scale batch analytics."
+        ),
+        "homepage_url": "https://www.alibabacloud.com/product/maxcompute",
+        "categories": [
+            DatabaseCategory.CLOUD_DATA_WAREHOUSES,
+            DatabaseCategory.ANALYTICAL_DATABASES,
+            DatabaseCategory.PROPRIETARY,
+        ],
+        "pypi_packages": ["pyodps"],
+        "connection_string": (
+            "odps://{access_id}:{secret_access_key}@{project}/?endpoint={endpoint}"
+        ),
+        "parameters": {
+            "access_id": "Alibaba Cloud AccessKey ID",
+            "secret_access_key": "Alibaba Cloud AccessKey secret",
+            "project": "MaxCompute project name",
+            "endpoint": "Regional MaxCompute service endpoint URL",
+        },
+        "docs_url": "https://pyodps.readthedocs.io/en/latest/db-sqlalchemy.html",
+        "notes": (
+            "The endpoint is a full URL, so no host or port is used in the URI. "
+            "Table previews of partitioned tables require a partition predicate."
+        ),
+    }
 
     @classmethod
     def get_table_metadata(

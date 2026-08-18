@@ -62,6 +62,14 @@ INSUFFICIENT_PERMISSIONS_REGEX: Pattern[str] = re.compile(
     r"\[INSUFFICIENT_PERMISSIONS\]|\bSQLSTATE:\s*42501\b"
 )
 
+DATABRICKS_LOGO = "databricks.png"
+DATABRICKS_HOMEPAGE_URL = "https://www.databricks.com/"
+DATABRICKS_CATEGORIES = [
+    DatabaseCategory.CLOUD_DATA_WAREHOUSES,
+    DatabaseCategory.ANALYTICAL_DATABASES,
+    DatabaseCategory.HOSTED_OPEN_SOURCE,
+]
+
 
 try:
     from databricks.sql.utils import ParamEscaper
@@ -250,6 +258,24 @@ class DatabricksHiveEngineSpec(HiveEngineSpec):
     # Note: Primary metadata is in DatabricksPythonConnectorEngineSpec which
     # consolidates all Databricks connection methods. This spec exists for
     # backwards compatibility with Interactive Cluster connections.
+    metadata = {
+        "description": (
+            "Databricks Interactive Clusters accessed through the Hive (PyHive) "
+            "driver, kept for backwards compatibility with existing connections."
+        ),
+        "logo": DATABRICKS_LOGO,
+        "homepage_url": DATABRICKS_HOMEPAGE_URL,
+        "categories": DATABRICKS_CATEGORIES,
+        "pypi_packages": ["databricks-dbapi[sqlalchemy]"],
+        "connection_string": (
+            "databricks+pyhive://token:{access_token}@{host}:{port}/{database}"
+        ),
+        "default_port": 443,
+        "notes": (
+            "Requires http_path in the engine parameters. Documentation is "
+            "consolidated in the Databricks spec."
+        ),
+    }
 
     _show_functions_column = "function"
 
@@ -306,6 +332,24 @@ class DatabricksODBCEngineSpec(DatabricksBaseEngineSpec):
     # Note: Primary metadata is in DatabricksPythonConnectorEngineSpec which
     # consolidates all Databricks connection methods. This spec exists for
     # backwards compatibility with ODBC connections to SQL Endpoints.
+    metadata = {
+        "description": (
+            "Databricks SQL Endpoints accessed through the ODBC driver, kept for "
+            "backwards compatibility with existing connections."
+        ),
+        "logo": DATABRICKS_LOGO,
+        "homepage_url": DATABRICKS_HOMEPAGE_URL,
+        "categories": DATABRICKS_CATEGORIES,
+        "pypi_packages": ["pyodbc"],
+        "connection_string": (
+            "databricks+pyodbc://token:{access_token}@{host}:{port}/{database}"
+        ),
+        "default_port": 443,
+        "notes": (
+            "Requires the Simba Spark ODBC driver on the Superset host. "
+            "Documentation is consolidated in the Databricks spec."
+        ),
+    }
 
 
 class DatabricksDynamicBaseEngineSpec(BasicParametersMixin, DatabricksBaseEngineSpec):
@@ -632,6 +676,25 @@ class DatabricksNativeEngineSpec(DatabricksDynamicBaseEngineSpec):
     # Note: Primary metadata is in DatabricksPythonConnectorEngineSpec which
     # consolidates all Databricks connection methods. This spec exists for
     # backwards compatibility with legacy databricks-dbapi connections.
+    metadata = {
+        "description": (
+            "Databricks accessed through the legacy databricks-dbapi connector, "
+            "kept for backwards compatibility with existing connections."
+        ),
+        "logo": DATABRICKS_LOGO,
+        "homepage_url": DATABRICKS_HOMEPAGE_URL,
+        "categories": DATABRICKS_CATEGORIES,
+        "pypi_packages": ["databricks-dbapi[sqlalchemy]"],
+        "connection_string": (
+            "databricks+connector://token:{access_token}@{host}:{port}/{database}"
+        ),
+        "default_port": 443,
+        "notes": (
+            "Use the Databricks spec (Python Connector driver) for new "
+            "deployments. Documentation is consolidated there."
+        ),
+    }
+
     context_key_mapping = {
         **DatabricksDynamicBaseEngineSpec.context_key_mapping,
         "database": "database",
