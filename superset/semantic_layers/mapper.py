@@ -67,7 +67,7 @@ from superset.exceptions import (
 )
 from superset.models.helpers import QueryResult
 from superset.result_set import stringify_extension_columns
-from superset.sql.parse import sanitize_clause, SQLScript, SQLStatement
+from superset.sql.parse import sanitize_clause, SQLScript
 from superset.superset_typing import AdhocColumn
 from superset.utils.core import (
     FilterOperator,
@@ -113,11 +113,6 @@ def _validate_semantic_sql_expression(expression: str) -> str:
         raise QueryObjectValidationError(
             _("Custom SQL fields cannot contain multiple statements.")
         )
-    if not script.statements or not isinstance(script.statements[0], SQLStatement):
-        raise QueryObjectValidationError(
-            _("Custom SQL fields cannot be parsed as a single SQL statement.")
-        )
-
     statement = script.statements[0]
     if statement.is_mutating():
         raise QueryObjectValidationError(
